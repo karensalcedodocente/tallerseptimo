@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplicación de Refuerzo Conceptual</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c;
+            color: #e2e8f0;
+        }
+        .container {
+            max-width: 900px;
+        }
+        .card {
+            background-color: #2d3748;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            margin-bottom: 2rem;
+        }
+        .question-card {
+            background-color: #243040;
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            border: 1px solid #4a5568;
+            margin-bottom: 1.5rem;
+        }
+        .option-button {
+            width: 100%;
+            background-color: #4a5568;
+            color: #e2e8f0;
+            border-radius: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            margin-bottom: 0.5rem;
+            text-align: left;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+        .option-button:hover {
+            background-color: #616e81;
+        }
+        .option-button.correct {
+            background-color: #38a169;
+            color: white;
+        }
+        .option-button.incorrect {
+            background-color: #e53e3e;
+            color: white;
+        }
+        .option-button.selected {
+            transform: scale(1.02);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        .explanation {
+            background-color: #2d3748;
+            padding: 1rem;
+            border-left: 4px solid #4299e1;
+            border-radius: 0.5rem;
+            margin-top: 1rem;
+            font-size: 0.875rem;
+            color: #a0aec0;
+            display: none;
+        }
+        .tab-nav-container {
+            display: flex;
+            justify-content: center;
+            border-bottom: 2px solid #4a5568;
+            margin-bottom: 2rem;
+        }
+        .tab-button {
+            background-color: #2d3748;
+            color: #a0aec0;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem 0.5rem 0 0;
+            transition: background-color 0.2s ease, color 0.2s ease;
+            cursor: pointer;
+            border: 2px solid transparent;
+            border-bottom: none;
+            font-weight: 600;
+        }
+        .tab-button.active {
+            background-color: #4299e1;
+            color: white;
+            border-color: #4299e1;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            padding-bottom: 75%; /* 4:3 Aspect Ratio */
+            height: 0;
+            overflow: hidden;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #243040;
+            border-radius: 0.75rem;
+        }
+        table {
+            border-collapse: collapse;
+        }
+        /* New styles for the game */
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            background-color: #243040;
+            padding: 2rem;
+            border-radius: 1rem;
+            border: 1px solid #4a5568;
+        }
+        .terms-grid, .definitions-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1rem;
+        }
+        .term-item, .definition-item {
+            cursor: grab;
+            background-color: #4a5568;
+            color: white;
+            border-radius: 0.5rem;
+            padding: 1rem 1.5rem;
+            min-width: 120px;
+            text-align: center;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .definition-item {
+            cursor: default;
+            border: 2px dashed #a0aec0;
+            background-color: #2d3748;
+            color: #a0aec0;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+        .term-item.dragging {
+            opacity: 0.7;
+            transform: scale(1.05);
+        }
+        .definition-item.hovered {
+            border-color: #4299e1;
+            background-color: #3182ce;
+            color: white;
+        }
+        .term-item.matched {
+            background-color: #38a169;
+            color: white;
+            cursor: default;
+            pointer-events: none;
+        }
+        /* New styles for the interactive glossary */
+        .glosario-button {
+            background-color: #4299e1;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s ease;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .glosario-button:hover {
+            background-color: #3182ce;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div class="container mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-gray-100">Aplicación de Refuerzo Conceptual</h1>
+            <p class="mt-2 text-lg text-gray-400">
+                Grado 7° - Ciencias Naturales
+            </p>
+        </header>
+
+        <nav class="tab-nav-container">
+            <button class="tab-button active" data-target="introduction">Introducción</button>
+            <button class="tab-button" data-target="part1">Parte 1</button>
+            <button class="tab-button" data-target="part2">Parte 2</button>
+            <button class="tab-button" data-target="part3">Parte 3</button>
+        </nav>
+
+        <!-- Sección de Introducción -->
+        <section id="introduction" class="card tab-content active">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-100">Contextualización</h2>
+            <div class="prose prose-invert max-w-none text-gray-300">
+                <p class="text-lg">
+                    ¡Imagina que eres parte de un equipo de científicos y médicos de élite! Un misterio de salud pública ha surgido en una comunidad cercana, y solo tú y tu equipo tienen las herramientas para resolverlo. Los síntomas de un paciente son extraños, y todas las pistas apuntan a algo en su entorno. 
+                </p>
+                <p class="text-lg mt-4">
+                    Tu misión es simple: analizar datos, conectar conceptos y usar tu conocimiento de ciencias naturales para descubrir qué está causando la enfermedad. ¿La contaminación del aire? ¿Microplásticos en el agua? Cada decisión que tomes es vital para la salud de esta comunidad.
+                </p>
+                <p class="text-lg mt-4">
+                    Esta actividad está diseñada para prepararte para desafíos del mundo real, donde cada concepto que aprendes tiene un impacto directo. ¡Es hora de poner a prueba tus habilidades de científico!
+                </p>
+            </div>
+        </section>
+
+        <!-- Parte 1: Actividad inicial (Vocabulario y Juego) -->
+        <section id="part1" class="card tab-content">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-100">Parte 1: Actividad Inicial</h2>
+            <div class="prose prose-invert max-w-none text-gray-300">
+                <p>
+                    Comienza la actividad con un repaso de conceptos clave. El siguiente glosario te ayudará a familiarizarte con los términos que usaremos en las siguientes secciones. Haz clic en cada término para ver su definición.
+                </p>
+            </div>
+            
+            <!-- Glosario Interactivo -->
+            <div class="bg-gray-700 p-6 rounded-lg mb-6 mt-4">
+                <h3 class="text-xl font-semibold text-gray-100 mb-2">Glosario Científico</h3>
+                <div id="glosario-terms" class="flex flex-wrap gap-4 justify-center">
+                    <!-- Dynamic glossary terms will be added here by JS -->
+                </div>
+                <div id="glosario-definition" class="bg-gray-800 p-4 rounded-md mt-4 text-center min-h-[5rem] flex items-center justify-center italic text-gray-400">Selecciona un término para ver su definición.</div>
+            </div>
+
+            <!-- Juego de arrastrar y soltar -->
+            <div class="prose prose-invert max-w-none text-gray-300 mb-6 mt-8">
+                <h3 class="text-xl font-semibold text-gray-100 mb-4">Juego: Conecta el Concepto</h3>
+                <p>
+                    Arrastra cada término a la definición que le corresponde. ¡Usa el glosario anterior como ayuda!
+                </p>
+            </div>
+            
+            <div class="game-container">
+                <div id="terms-container" class="terms-grid">
+                    <!-- Dynamic draggable terms will be added here by JS -->
+                </div>
+                <div id="definitions-container" class="definitions-grid">
+                    <!-- Dynamic droppable definitions will be added here by JS -->
+                </div>
+                <div id="game-message" class="text-center mt-4 text-green-400 font-bold hidden">¡Excelente! Has emparejado todos los conceptos.</div>
+            </div>
+        </section>
+
+        <!-- Parte 2: Actividad Central -->
+        <section id="part2" class="card tab-content">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-100">Parte 2: Actividad Central</h2>
+            <div class="prose prose-invert max-w-none text-gray-300 mb-6">
+                <p>
+                    Analiza el siguiente caso clínico y los datos presentados, que reflejan un formato similar a las pruebas estandarizadas. Responde las preguntas a continuación para evaluar tu comprensión.
+                </p>
+            </div>
+            <div class="bg-gray-700 p-6 rounded-lg mb-6">
+                <p class="text-gray-300 mb-4">
+                    Ustedes son un equipo de médicos y científicos ambientales. En el hospital, reciben a un paciente con síntomas inexplicables. Después de una investigación, se dan cuenta de que sus problemas de salud están directamente relacionados con la contaminación del agua en su comunidad.
+                </p>
+                <p class="text-gray-300 font-bold mb-2">Caso Clínico:</p>
+                <p class="text-gray-300 italic">"El paciente llega al hospital con debilidad, dolor de cabeza y dificultad para respirar. Vive cerca de una fábrica de plásticos y usa agua de un río cercano para su consumo."</p>
+            </div>
+            <div class="bg-gray-700 p-6 rounded-lg mb-6">
+                <h3 class="text-xl font-semibold text-gray-200 mb-2">Tabla de niveles de toxinas en la sangre del paciente</h3>
+                <table class="w-full text-sm text-left text-gray-300 rounded-lg overflow-hidden mb-6">
+                    <thead class="text-xs text-gray-200 uppercase bg-gray-600">
+                        <tr>
+                            <th scope="col" class="py-3 px-6">Fecha</th>
+                            <th scope="col" class="py-3 px-6">Nivel de toxinas (μg/L)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="bg-gray-800 border-b border-gray-600"><td class="py-4 px-6">1 de enero</td><td class="py-4 px-6">15</td></tr>
+                        <tr class="bg-gray-800 border-b border-gray-600"><td class="py-4 px-6">1 de marzo</td><td class="py-4 px-6">35</td></tr>
+                        <tr class="bg-gray-800 border-b border-gray-600"><td class="py-4 px-6">1 de mayo</td><td class="py-4 px-6">50</td></tr>
+                        <tr class="bg-gray-800 border-b border-gray-600"><td class="py-4 px-6">1 de julio</td><td class="py-4 px-6">75</td></tr>
+                    </tbody>
+                </table>
+                <h3 class="text-xl font-semibold text-gray-200 mb-2">Gráfico de concentración de gases</h3>
+                <div class="canvas-container mt-6">
+                    <canvas id="gasChart"></canvas>
+                </div>
+            </div>
+            <div id="part2-questions"></div>
+        </section>
+
+        <!-- Parte 3: Variación o Reto -->
+        <section id="part3" class="card tab-content">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-100">Parte 3: Variación o Reto</h2>
+            <div class="prose prose-invert max-w-none text-gray-300 mb-6">
+                <p>
+                    Ahora, profundiza en el caso para diseñar una propuesta de solución integral. Como equipo de científicos, deben mitigar los peligros ambientales y proteger los ecosistemas y la salud humana, demostrando su capacidad para aplicar el conocimiento en un contexto real.
+                </p>
+            </div>
+            <div class="bg-gray-700 p-6 rounded-lg mb-6">
+                <h3 class="text-xl font-semibold text-gray-100 mb-2">Lectura y Análisis: La Amenaza de los Microplásticos</h3>
+                <p class="text-gray-300 mb-4">
+                    Analiza la siguiente lectura y responde las preguntas a continuación.
+                </p>
+                <div class="prose prose-invert max-w-none text-gray-300">
+                    <p>
+                        Los microplásticos, partículas de plástico de menos de 5 mm, se han convertido en una amenaza global. Provenientes de la degradación de plásticos más grandes, estos contaminantes se encuentran en océanos, ríos y hasta en el aire. Los organismos acuáticos, como los peces, los ingieren por error, confundiéndolos con alimento. Este proceso se conoce como <strong>bioacumulación</strong>, donde la concentración de la sustancia tóxica aumenta a medida que sube en la cadena alimenticia.
+                    </p>
+                    <p>
+                        Un estudio reciente encontró que peces de consumo humano en la costa de La Guajira, Colombia, tienen microplásticos en sus sistemas digestivos. Estos contaminantes contienen químicos que pueden afectar el sistema nervioso y endocrino de los animales. El consumo de estos peces por parte de las comunidades locales representa un riesgo para su salud, ya que las toxinas acumuladas se transfieren al cuerpo humano, generando un problema de salud pública.
+                    </p>
+                    <p class="text-center"></p>
+                </div>
+            </div>
+            <div id="part3-questions"></div>
+        </section>
+        
+        <!-- Script para las preguntas y el juego -->
+        <script>
+            // Datos del glosario
+            const glosarioData = [
+                { term: "Contaminación Antropogénica", definition: "Se refiere a la contaminación causada por la actividad humana, como la industria, el transporte y el uso de la tierra." },
+                { term: "Ecosistema", definition: "Un sistema biológico formado por una comunidad de organismos vivos y el medio físico donde viven, interactuando entre sí como una unidad funcional." },
+                { term: "Efecto Invernadero", definition: "Fenómeno natural en el que la atmósfera de la Tierra retiene parte del calor del sol, elevando la temperatura de la superficie. Sin embargo, la acumulación excesiva de gases por actividad humana intensifica este efecto, lo que provoca el calentamiento global." },
+                { term: "Lluvia Ácida", definition: "Se forma cuando la humedad en el aire se combina con óxidos de nitrógeno y dióxido de azufre emitidos por fábricas y vehículos." },
+                { term: "Biodiversidad", definition: "La variedad de vida en la Tierra, incluyendo la diversidad genética, de especies y de ecosistemas." },
+                { term: "Sistemas del Cuerpo Humano", definition: "Conjuntos de órganos y estructuras que trabajan juntos para realizar funciones vitales. En este caso, nos enfocamos en el sistema respiratorio (intercambio de gases) y el circulatorio (transporte de sustancias)." }
+            ];
+
+            const allQuestions = [
+                // Parte 1 - Fase de Diagnóstico (Aprendizajes a, e, n, o)
+                {
+                    id: 1,
+                    text: "Basado en el caso clínico, ¿cuál es el principal peligro ambiental al que está expuesto el paciente?",
+                    section: "part2",
+                    options: [
+                        { text: "Contaminación del aire por la fábrica.", isCorrect: false, rationale: "El caso clínico indica que el paciente usa agua de un río cercano, sugiriendo una contaminación hídrica, no una afectación directa por la calidad del aire." },
+                        { text: "Contaminación del agua del río por químicos de la fábrica.", isCorrect: true, rationale: "El paciente vive cerca de una fábrica de plásticos y consume agua del río, lo que es un factor directo de riesgo de contaminación por desechos industriales." },
+                        { text: "Contaminación del suelo por el mal uso de fertilizantes.", isCorrect: false, rationale: "El caso no menciona el uso de fertilizantes. La fuente de peligro ambiental es la cercanía de la fábrica de plásticos y el consumo de agua del río." },
+                        { text: "Exposición a la radiación solar.", isCorrect: false, rationale: "No hay evidencia en el caso que vincule los síntomas del paciente con la exposición solar, sino con el ambiente inmediato contaminado." }
+                    ]
+                },
+                {
+                    id: 2,
+                    text: "El paciente presenta síntomas como dificultad para respirar, lo cual se relaciona directamente con el sistema respiratorio. ¿Cuál es la principal función de este sistema que se ve comprometida por la contaminación?",
+                    section: "part2",
+                    options: [
+                        { text: "Transportar nutrientes y energía a las células del cuerpo.", isCorrect: false, rationale: "Esta es la principal función del sistema circulatorio." },
+                        { text: "Filtrar los desechos de la sangre y producir orina.", isCorrect: false, rationale: "Esta es la principal función del sistema excretor." },
+                        { text: "Realizar el intercambio de gases (oxígeno y dióxido de carbono) entre el cuerpo y el ambiente.", isCorrect: true, rationale: "La dificultad para respirar indica una falla en el intercambio gaseoso, función vital del sistema respiratorio, particularmente en los pulmones." },
+                        { text: "Coordinar y controlar las respuestas del cuerpo a los estímulos externos.", isCorrect: false, rationale: "Esta es la función del sistema nervioso." }
+                    ]
+                },
+                {
+                    id: 3,
+                    text: "El dolor de cabeza y la debilidad en el paciente pueden ser síntomas de una afectación del sistema circulatorio. ¿Qué amenaza a la salud se relaciona directamente con el efecto invernadero?",
+                    section: "part2",
+                    options: [
+                        { text: "Infecciones bacterianas causadas por la falta de saneamiento.", isCorrect: false, rationale: "Las infecciones bacterianas se asocian a la contaminación del agua por microorganismos, no al efecto invernadero." },
+                        { text: "Enfermedades respiratorias y cardiovasculares debido a la mala calidad del aire.", isCorrect: true, rationale: "El efecto invernadero está estrechamente relacionado con la contaminación atmosférica. La exposición a estos contaminantes afecta los sistemas respiratorio y circulatorio, aumentando el riesgo de enfermedades." },
+                        { text: "Problemas digestivos por el consumo de alimentos procesados.", isCorrect: false, rationale: "Estos problemas no se relacionan con el efecto invernadero." },
+                        { text: "Afecciones cutáneas por la exposición excesiva al sol.", isCorrect: false, rationale: "Aunque la capa de ozono y el sol se relacionan, el efecto invernadero es la acumulación de gases que atrapan el calor, no la exposición solar." }
+                    ]
+                },
+                // Parte 2 - Fase de Análisis de Datos (Aprendizajes i, j, k, l, p)
+                {
+                    id: 4,
+                    text: "Un equipo de investigación quiere determinar la cantidad de contaminantes en el río. ¿Cuál de las siguientes tablas es la más apropiada para registrar los datos de un experimento que pruebe si el agua del río está contaminada con químicos de la fábrica?",
+                    section: "part2",
+                    options: [
+                        { text: "Una tabla con columnas para 'Fecha', 'Tipo de contaminante' y 'Nivel de contaminación'.", isCorrect: true, rationale: "Esta tabla es la más adecuada ya que permite registrar las variables clave del experimento (qué se mide, cuándo se mide y en qué cantidad), permitiendo un análisis preciso de los niveles de toxicidad en el río." },
+                        { text: "Una tabla con columnas para 'Color del agua' y 'Presencia de peces'.", isCorrect: false, rationale: "Estas variables son indicadores visuales de contaminación, pero no cuantifican directamente los químicos, que son la causa principal de los síntomas del paciente." },
+                        { text: "Una tabla con columnas para 'Tipo de roca en el lecho del río' y 'Velocidad de la corriente'.", isCorrect: false, rationale: "Estas variables no están directamente relacionadas con la contaminación química y no ayudarían a identificar los tóxicos de la fábrica." },
+                        { text: "Una tabla con una sola columna para 'Temperatura del agua'.", isCorrect: false, rationale: "La temperatura no es un indicador suficiente para medir la contaminación por químicos vertidos por una fábrica." }
+                    ]
+                },
+                {
+                    id: 5,
+                    text: "Observando la tabla de niveles de toxinas en la sangre del paciente, ¿cuál es el principal patrón que permite a los médicos llegar a una conclusión?",
+                    section: "part2",
+                    options: [
+                        { text: "Los niveles de toxinas son estables, lo que indica que la exposición ya no es un problema.", isCorrect: false, rationale: "La tabla muestra un aumento constante de los niveles de toxinas, lo que indica una exposición continua." },
+                        { text: "Los niveles de toxinas han disminuido con el tiempo, lo que sugiere una recuperación espontánea.", isCorrect: false, rationale: "Los datos de la tabla muestran un aumento progresivo de 15 a 75 μg/L, no una disminución." },
+                        { text: "Los niveles de toxinas han aumentado progresivamente, lo cual sugiere una exposición continua a la fuente de contaminación.", isCorrect: true, rationale: "El aumento constante de los niveles de toxinas es un patrón claro que demuestra que el paciente ha estado expuesto a la fuente de contaminación durante un período prolongado." },
+                        { text: "No hay un patrón discernible, por lo que es necesario realizar más pruebas.", isCorrect: false, rationale: "El patrón de aumento es evidente y permite a los médicos establecer un vínculo entre la exposición y la enfermedad del paciente." }
+                    ]
+                },
+                {
+                    id: 6,
+                    text: "Considerando los sistemas respiratorio y circulatorio, ¿qué diferencia clave existe entre ellos en su función frente a los contaminantes que se encuentran en la sangre del paciente?",
+                    section: "part2",
+                    options: [
+                        { text: "El sistema circulatorio transporta los contaminantes a todo el cuerpo, mientras que el respiratorio busca eliminarlos a través de la exhalación.", isCorrect: false, rationale: "Aunque el sistema circulatorio transporta los contaminantes, el sistema respiratorio no es el principal encargado de eliminarlos a través de la exhalación. Esa función es más propia de los sistemas renal y hepático." },
+                        { text: "El sistema respiratorio es la puerta de entrada de los contaminantes gaseosos, mientras que el circulatorio es la vía de transporte de toxinas disueltas en la sangre.", isCorrect: true, rationale: "Esta es la diferencia funcional clave. El sistema respiratorio permite el intercambio de gases (incluidos los tóxicos) desde el aire, mientras que el circulatorio distribuye las toxinas a través del torrente sanguíneo, afectando a múltiples órganos." },
+                        { text: "Ambos sistemas tienen la función principal de eliminar los contaminantes del cuerpo.", isCorrect: false, rationale: "Ambos sistemas pueden verse afectados por los contaminantes, pero su función principal no es la eliminación de toxinas. Esa función recae en el sistema excretor." },
+                        { text: "El sistema circulatorio se encarga de la eliminación de los contaminantes del cuerpo, y el sistema respiratorio los almacena en los pulmones.", isCorrect: false, rationale: "El sistema circulatorio no es el principal encargado de la eliminación de contaminantes y los pulmones no los almacenan." }
+                    ]
+                },
+                // Preguntas para la Parte 3 (nuevas)
+                {
+                    id: 7,
+                    text: "De acuerdo con el texto, la bioacumulación es un proceso en el que los microplásticos se acumulan en los peces. ¿Cuál de los siguientes fenómenos es un resultado directo de este proceso?",
+                    section: "part3",
+                    options: [
+                        { text: "El aumento en el tamaño de los peces contaminados.", isCorrect: false, rationale: "El texto no menciona que la bioacumulación cause un aumento en el tamaño de los peces, sino una concentración de sustancias tóxicas." },
+                        { text: "La alteración del ecosistema marino por la proliferación de algas tóxicas.", isCorrect: false, rationale: "La bioacumulación se refiere a la acumulación de contaminantes en los organismos, no a la proliferación de algas." },
+                        { text: "La transferencia de contaminantes químicos a los seres humanos que consumen los peces.", isCorrect: true, rationale: "El texto explica que la bioacumulación causa que las toxinas se acumulen en los peces y luego, al ser consumidos, se transfieran a las comunidades locales, lo que representa un riesgo para la salud humana." },
+                        { text: "La degradación acelerada del plástico en el océano.", isCorrect: false, rationale: "La bioacumulación es un efecto de la presencia de microplásticos, no la causa de su degradación." }
+                    ]
+                },
+                {
+                    id: 8,
+                    text: "Un investigador quiere medir el impacto de la contaminación por microplásticos en una comunidad costera. ¿Cuál de las siguientes acciones sería la más apropiada para recolectar datos?",
+                    section: "part3",
+                    options: [
+                        { text: "Medir el nivel de microplásticos en el suelo de la comunidad para determinar el impacto.", isCorrect: false, rationale: "El problema descrito se relaciona con la contaminación en peces y su consumo, no directamente con la contaminación del suelo." },
+                        { text: "Entrevistar a los habitantes sobre la cantidad de pescado que consumen.", isCorrect: false, rationale: "Aunque el consumo de pescado es relevante, esta acción no mide el impacto real en la salud. Es un dato complementario." },
+                        { text: "Analizar muestras de sangre de los habitantes para detectar la presencia de químicos tóxicos.", isCorrect: true, rationale: "Esta acción es la más apropiada, ya que el texto menciona que los químicos de los microplásticos se transfieren al cuerpo humano. Analizar la sangre de los habitantes de la comunidad es una forma directa de evaluar el impacto en su salud." },
+                        { text: "Contar el número de peces que mueren en el océano para evaluar la toxicidad.", isCorrect: false, rationale: "Contar los peces muertos puede dar una idea de la toxicidad, pero no mide el impacto directo en la salud de las personas, que es el problema central en el contexto de la salud pública." }
+                    ]
+                },
+                {
+                    id: 9,
+                    text: "Un biólogo marino desea proponer una solución para mitigar la bioacumulación de microplásticos en la cadena alimenticia local. ¿Cuál de las siguientes opciones representa la mejor estrategia a largo plazo para lograr este objetivo?",
+                    section: "part3",
+                    options: [
+                        { text: "Prohibir el consumo de pescado a nivel local.", isCorrect: false, rationale: "Esta es una medida extrema que no aborda la causa raíz del problema y puede afectar negativamente la economía local." },
+                        { text: "Fomentar la pesca de peces con menor cantidad de microplásticos.", isCorrect: false, rationale: "Aunque podría reducir temporalmente el riesgo, esta estrategia no resuelve la contaminación y podría ser difícil de implementar de manera efectiva." },
+                        { text: "Implementar un sistema de filtrado de microplásticos en los ríos.", isCorrect: false, rationale: "Los microplásticos son muy pequeños y difíciles de filtrar, además de que esta medida no ataca la fuente de la contaminación." },
+                        { text: "Educar a la comunidad sobre la reducción, reutilización y reciclaje de plásticos para evitar que lleguen a los ecosistemas acuáticos.", isCorrect: true, rationale: "La solución más efectiva a largo plazo es atacar el problema desde la fuente. Educar a la comunidad sobre la reducción y gestión de residuos plásticos es una medida preventiva fundamental que impide que los microplásticos se formen y entren en los ecosistemas, lo que a su vez evita la bioacumulación." }
+                    ]
+                },
+                {
+                    id: 10,
+                    text: "El texto menciona que los microplásticos 'pueden afectar el sistema nervioso y endocrino de los animales'. Teniendo en cuenta la bioacumulación, ¿qué se podría inferir sobre la salud de los seres humanos que consumen estos peces?",
+                    section: "part3",
+                    options: [
+                        { text: "Los seres humanos desarrollarán los mismos síntomas que los peces.", isCorrect: false, rationale: "Aunque las toxinas se transfieren, no se puede asumir que los seres humanos desarrollarán exactamente los mismos síntomas que los peces, ya que los sistemas biológicos son diferentes." },
+                        { text: "Los seres humanos no se verán afectados, ya que su sistema digestivo es más eficiente.", isCorrect: false, rationale: "El texto afirma que el consumo de los peces 'representa un riesgo para su salud', lo que contradice esta afirmación." },
+                        { text: "Las toxinas se acumularán en el cuerpo humano, aumentando el riesgo de enfermedades relacionadas con el sistema nervioso y endocrino.", isCorrect: true, rationale: "La bioacumulación implica una transferencia de toxinas a lo largo de la cadena alimenticia. La ingesta de peces contaminados por humanos puede llevar a la acumulación de los mismos químicos, lo que representa un riesgo para los sistemas mencionados en el texto." },
+                        { text: "Las toxinas serán eliminadas rápidamente por el sistema circulatorio humano.", isCorrect: false, rationale: "El sistema circulatorio transporta las toxinas, pero no necesariamente las elimina de forma rápida, lo que podría conducir a la bioacumulación en el cuerpo humano." }
+                    ]
+                },
+                {
+                    id: 11,
+                    text: "La lectura sugiere que el problema de los microplásticos es global. Si una comunidad costera en la Guajira decide implementar una estrategia de limpieza para su río, ¿qué resultado se esperaría a largo plazo?",
+                    section: "part3",
+                    options: [
+                        { text: "El problema de los microplásticos se resolverá por completo en la comunidad.", isCorrect: false, rationale: "El texto indica que los microplásticos son una 'amenaza global'. Por lo tanto, una solución local no resolverá el problema por completo sin la cooperación de otras comunidades y países." },
+                        { text: "El problema se agravará debido a la limpieza.", isCorrect: false, rationale: "La limpieza del río no agravaría el problema; por el contrario, ayudaría a mitigarlo, aunque sea de forma local y limitada." },
+                        { text: "La salud de la comunidad mejorará, pero seguirán llegando microplásticos de otras fuentes.", isCorrect: true, rationale: "Una solución local mejoraría la situación, pero dado que el problema es global, los microplásticos continuarán llegando de otras áreas a través de corrientes oceánicas y del aire. La solución debe ser integral y colaborativa a nivel global." },
+                        { text: "El problema se resolverá en la Guajira y en los países vecinos.", isCorrect: false, rationale: "Una solución local no puede resolver el problema en los países vecinos. Se necesita una cooperación a nivel global." }
+                    ]
+                }
+            ];
+
+            // Datos para el juego de arrastrar y soltar
+            const gameData = [
+                { term: "Ecosistema", definition: "Un sistema biológico donde los seres vivos interactúan con su medio físico." },
+                { term: "Biodiversidad", definition: "La variedad de vida en la Tierra, incluyendo especies y ecosistemas." },
+                { term: "Lluvia Ácida", definition: "Se forma cuando gases industriales se mezclan con la humedad en el aire." },
+                { term: "Fotosíntesis", definition: "Proceso que las plantas usan para convertir la luz en energía química." },
+                { term: "Cadena Trófica", definition: "La secuencia de organismos que se alimentan unos de otros en un ecosistema." },
+                { term: "Biomasa", definition: "La masa total de organismos vivos en un área o ecosistema específico." },
+                { term: "Recursos Naturales", definition: "Materiales y elementos que la naturaleza proporciona y son usados por el ser humano." },
+                { term: "Atmósfera", definition: "La capa de gases que rodea la Tierra, vital para la vida y el clima." }
+            ];
+
+            const chartData = {
+                labels: ['Nivel de ext. CO₂', 'Nivel de ext. O₂'],
+                datasets: [
+                    {
+                        label: 'Nivel de gases',
+                        data: [850, 420],
+                        backgroundColor: ['#e53e3e', '#38a169'],
+                        borderColor: ['#e53e3e', '#38a169'],
+                        borderWidth: 1
+                    }
+                ]
+            };
+
+            function shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+            }
+
+            // Function to handle tab switching
+            function setupTabs() {
+                const tabButtons = document.querySelectorAll('.tab-button');
+                const tabContents = document.querySelectorAll('.tab-content');
+
+                tabButtons.forEach(button => {
+                    button.addEventListener('click', () => {
+                        // Remove active class from all buttons and content
+                        tabButtons.forEach(btn => btn.classList.remove('active'));
+                        tabContents.forEach(content => content.classList.remove('active'));
+
+                        // Add active class to the clicked button and its corresponding content
+                        const targetId = button.dataset.target;
+                        const targetContent = document.getElementById(targetId);
+                        button.classList.add('active');
+                        if (targetContent) {
+                            targetContent.classList.add('active');
+                        }
+                    });
+                });
+            }
+
+            // Function to render the interactive glossary
+            function renderGlosario() {
+                const termsContainer = document.getElementById('glosario-terms');
+                const definitionContainer = document.getElementById('glosario-definition');
+                
+                glosarioData.forEach(item => {
+                    const button = document.createElement('button');
+                    button.classList.add('glosario-button');
+                    button.textContent = item.term;
+                    button.dataset.definition = item.definition;
+
+                    button.addEventListener('click', () => {
+                        definitionContainer.textContent = item.definition;
+                    });
+                    
+                    termsContainer.appendChild(button);
+                });
+            }
+
+            // Function to render the drag-and-drop game
+            function renderGame() {
+                const termsContainer = document.getElementById('terms-container');
+                const definitionsContainer = document.getElementById('definitions-container');
+                const gameMessage = document.getElementById('game-message');
+
+                // Shuffle both terms and definitions
+                const shuffledTerms = [...gameData];
+                const shuffledDefinitions = [...gameData];
+                shuffleArray(shuffledTerms);
+                shuffleArray(shuffledDefinitions);
+
+                // Clear previous content
+                termsContainer.innerHTML = '';
+                definitionsContainer.innerHTML = '';
+
+                // Create draggable terms
+                shuffledTerms.forEach(item => {
+                    const termItem = document.createElement('div');
+                    termItem.classList.add('term-item');
+                    termItem.setAttribute('draggable', true);
+                    termItem.dataset.term = item.term;
+                    termItem.textContent = item.term;
+                    termsContainer.appendChild(termItem);
+                });
+
+                // Create droppable definitions
+                shuffledDefinitions.forEach(item => {
+                    const definitionItem = document.createElement('div');
+                    definitionItem.classList.add('definition-item');
+                    definitionItem.dataset.definition = item.definition;
+                    definitionItem.textContent = item.definition;
+                    definitionsContainer.appendChild(definitionItem);
+                });
+
+                // Add event listeners for drag and drop
+                let draggedItem = null;
+
+                termsContainer.addEventListener('dragstart', (e) => {
+                    draggedItem = e.target;
+                    setTimeout(() => {
+                        e.target.classList.add('dragging');
+                    }, 0);
+                });
+
+                termsContainer.addEventListener('dragend', (e) => {
+                    e.target.classList.remove('dragging');
+                });
+
+                definitionsContainer.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    if (e.target.classList.contains('definition-item')) {
+                        e.target.classList.add('hovered');
+                    }
+                });
+
+                definitionsContainer.addEventListener('dragleave', (e) => {
+                    if (e.target.classList.contains('definition-item')) {
+                        e.target.classList.remove('hovered');
+                    }
+                });
+
+                definitionsContainer.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    if (e.target.classList.contains('definition-item')) {
+                        e.target.classList.remove('hovered');
+                        const droppedDefinition = e.target.dataset.definition;
+                        const draggedTerm = draggedItem.dataset.term;
+                        
+                        // Find the correct definition for the dragged term
+                        const correctDefinition = gameData.find(item => item.term === draggedTerm).definition;
+
+                        if (droppedDefinition === correctDefinition) {
+                            e.target.textContent = draggedTerm; // Replace definition with the term
+                            e.target.classList.remove('definition-item');
+                            e.target.classList.add('term-item', 'matched');
+                            e.target.setAttribute('draggable', false);
+                            draggedItem.remove(); // Remove the original draggable item
+
+                            // Check if all items are matched
+                            if (document.querySelectorAll('.term-item').length === 0 &&
+                                document.querySelectorAll('.definition-item').length === 0) {
+                                gameMessage.classList.remove('hidden');
+                            }
+                        }
+                    }
+                });
+            }
+
+            function renderQuestions(questions, containerId) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                
+                questions.forEach(q => {
+                    const questionDiv = document.createElement('div');
+                    questionDiv.classList.add('question-card');
+                    questionDiv.innerHTML = `<p class="font-semibold text-gray-100 mb-4">${q.id}. ${q.text}</p>`;
+
+                    const shuffledOptions = [...q.options];
+                    shuffleArray(shuffledOptions);
+
+                    shuffledOptions.forEach((opt, index) => {
+                        const button = document.createElement('button');
+                        button.className = 'option-button';
+                        button.textContent = `${String.fromCharCode(65 + index)}) ${opt.text}`;
+                        button.dataset.correct = opt.isCorrect;
+                        button.dataset.questionId = q.id;
+                        button.dataset.rationale = opt.rationale;
+                        button.addEventListener('click', () => handleAnswer(button));
+                        questionDiv.appendChild(button);
+                    });
+
+                    const explanationDiv = document.createElement('div');
+                    explanationDiv.classList.add('explanation');
+                    explanationDiv.id = `explanation-${q.id}`;
+                    questionDiv.appendChild(explanationDiv);
+
+                    container.appendChild(questionDiv);
+                });
+            }
+
+            function handleAnswer(button) {
+                const isCorrect = button.dataset.correct === 'true';
+                const questionCard = button.closest('.question-card');
+                
+                questionCard.querySelectorAll('.option-button').forEach(btn => {
+                    btn.disabled = true;
+                    btn.classList.remove('selected');
+                });
+                
+                button.classList.add('selected');
+
+                const explanationDiv = questionCard.querySelector('.explanation');
+                
+                if (isCorrect) {
+                    button.classList.add('correct');
+                    explanationDiv.textContent = `¡Respuesta Correcta! ${button.dataset.rationale}`;
+                } else {
+                    button.classList.add('incorrect');
+                    const correctButton = questionCard.querySelector('[data-correct="true"]');
+                    if (correctButton) {
+                        correctButton.classList.add('correct');
+                    }
+                    explanationDiv.textContent = `Respuesta Incorrecta. ${button.dataset.rationale}`;
+                }
+
+                explanationDiv.style.display = 'block';
+            }
+
+            window.onload = () => {
+                // Initialize the tab system
+                setupTabs();
+                
+                // Initialize the interactive glossary
+                renderGlosario();
+                // Initialize the game
+                renderGame();
+                
+                // Initialize the questions for Part 2 and 3
+                const part2Qs = allQuestions.filter(q => q.section === 'part2');
+                const part3Qs = allQuestions.filter(q => q.section === 'part3');
+
+                renderQuestions(part2Qs, 'part2-questions');
+                renderQuestions(part3Qs, 'part3-questions');
+                
+                // Initialize the chart
+                const canvas = document.getElementById('gasChart');
+                if (canvas) {
+                    const ctx = canvas.getContext('2d');
+                    const chartConfig = {
+                        type: 'bar',
+                        data: chartData,
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    labels: { color: '#e2e8f0' }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    ticks: { color: '#e2e8f0' },
+                                    grid: { color: '#4a5568' }
+                                },
+                                y: {
+                                    ticks: { color: '#e2e8f0' },
+                                    grid: { color: '#4a5568' },
+                                    title: {
+                                        display: true,
+                                        text: 'Nivel de gases (ppm)',
+                                        color: '#e2e8f0'
+                                    }
+                                }
+                            }
+                        }
+                    };
+                    new Chart(ctx, chartConfig);
+                }
+            };
+        </script>
+        <!-- Chart.js library -->
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    </body>
+</html>
